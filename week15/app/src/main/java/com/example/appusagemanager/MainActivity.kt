@@ -55,10 +55,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupRecyclerView() {
         adapter = AppUsageAdapter(currentAppList) { appInfo ->
-            // TODO: 4단계 - 앱 상세 정보 페이지 이동 구현
+            // 4단계: 앱 상세 정보 페이지 이동 구현
+            openAppSettings(appInfo.packageName)
         }
         rvAppUsage.layoutManager = LinearLayoutManager(this)
         rvAppUsage.adapter = adapter
+    }
+
+    /**
+     * 앱의 상세 정보(삭제 포함) 설정 화면으로 이동합니다.
+     */
+    private fun openAppSettings(packageName: String) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.parse("package:$packageName")
+        }
+        startActivity(intent)
     }
 
     private fun setupSortButtons() {
@@ -99,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         layoutPermissionRequest.visibility = View.GONE
         layoutMainContent.visibility = View.VISIBLE
         
-        // 2단계 데이터 로드 시뮬레이션 (실제로는 Engine에서 데이터를 가져옴)
+        // 2단계 데이터 로드 시뮬레이션
         loadMockData()
     }
 
@@ -111,19 +122,28 @@ class MainActivity : AppCompatActivity() {
         currentAppList.add(AppUsageInfo("com.example.app3", "App Three", null, 0, 1700020000000L))
         currentAppList.add(AppUsageInfo("com.example.app4", "App Four", null, 7200000, 1690000000000L))
         
+        updateListAndCheckEmpty()
+    }
+
+    private fun updateListAndCheckEmpty() {
         adapter.updateData(currentAppList)
+        
+        // 데이터가 없을 경우 사용자 경험을 위한 처리 (필요 시 구현 가능)
+        if (currentAppList.isEmpty()) {
+            // 실제 구현 시에는 Empty View를 보여주거나 Toast 등을 활용할 수 있음
+        }
     }
 
     private fun sortListByTime() {
         // 사용 시간 내림차순 (많이 쓴 순)
         currentAppList.sortByDescending { it.totalUsageTimeMillis }
-        adapter.updateData(currentAppList)
+        updateListAndCheckEmpty()
     }
 
     private fun sortListByRecent() {
         // 최근 사용 시점 내림차순 (최근에 쓴 순)
         currentAppList.sortByDescending { it.lastUsedTimeMillis }
-        adapter.updateData(currentAppList)
+        updateListAndCheckEmpty()
     }
 
     /**

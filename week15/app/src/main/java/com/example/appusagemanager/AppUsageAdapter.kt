@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import java.util.Locale
 
@@ -39,8 +40,26 @@ class AppUsageAdapter(
     override fun getItemCount(): Int = appList.size
 
     /**
-     * 밀리초(ms) 단위를 "X시간 Y분" 또는 "X분" 형태로 변환합니다.
+     * DiffUtil을 사용하여 리스트의 변경 사항만 계산하여 효율적으로 업데이트합니다.
      */
+    fun updateData(newList: List<AppUsageInfo>) {
+        val diffCallback = object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = appList.size
+            override fun getNewListSize(): Int = newList.size
+
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                return appList[oldItemPosition].packageName == newList[newItemPosition].packageName
+            }
+
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                return appList[oldItemPosition] == newList[newItemPosition]
+            }
+        }
+        val diffResult = DiffUtil.calculateDiff(diffCallback)
+        this.appList = newList
+        diffResult.dispatchUpdatesTo(this)
+    }
+
     private fun formatTime(millis: Long): String {
         if (millis <= 0) return "사용 기록 없음"
         
@@ -53,10 +72,5 @@ class AppUsageAdapter(
         } else {
             String.format(Locale.getDefault(), "%d분", minutes)
         }
-    }
-
-    fun updateData(newList: List<AppUsageInfo>) {
-        this.appList = newList
-        notifyDataSetChanged()
     }
 }
