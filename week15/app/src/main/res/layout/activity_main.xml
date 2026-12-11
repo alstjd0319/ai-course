@@ -46,14 +46,14 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- 정렬 필터 영역 -->
+        <!-- 정렬 및 필터 영역 -->
         <LinearLayout
-            android:id="@+id/layout_sort_filters"
+            android:id="@+id/layout_filters"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:orientation="horizontal"
-            android:padding="8dp"
-            android:gravity="center">
+            android:padding="8dp">
 
             <Button
                 android:id="@+id/btn_sort_time"
@@ -70,12 +70,51 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="최근순" />
+
+            <Button
+                android:id="@+id/btn_filter_unused"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="미사용앱" />
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_app_usage"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- 데이터가 없을 때 보여줄 View -->
+        <LinearLayout
+            android:id="@+id/layout_empty"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tv_empty_message"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="표시할 앱이 없습니다."
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- 로딩 중 표시 -->
+        <ProgressBar
+            android:id="@+id/progress_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

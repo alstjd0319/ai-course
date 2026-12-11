@@ -1,6 +1,7 @@
 package com.example.appusagemanager
 
 import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -22,9 +23,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rvAppUsage: RecyclerView
     private lateinit var btnSortTime: Button
     private lateinit var btnSortRecent: Button
+    private lateinit var btnFilterUnused: Button
+    private lateinit var layoutEmpty: LinearLayout
 
+    private lateinit var usageEngine: AppUsageEngine
     private lateinit var adapter: AppUsageAdapter
-    private var currentAppList = mutableListOf<AppUsageInfo>()
+    private val fullAppList = mutableListOf<AppUsageInfo>() // 전체 리스트 보관용
+    private var isFilteringUnused = false
+    private var isSortedByRecent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +39,13 @@ class MainActivity : AppCompatActivity() {
         initViews()
         setupRecyclerView()
         setupSortButtons()
+        
+        // Engine 초기화
+        usageEngine = AppUsageEngine(
+            context = this,
+            packageManager = packageManager,
+            usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        )
 
         // 1. 앱 실행 시 권한 상태 확인
         checkUsageStatsPermission()
@@ -51,10 +64,12 @@ class MainActivity : AppCompatActivity() {
         rvAppUsage = findViewById(R.id.rv_app_usage)
         btnSortTime = findViewById(R.id.btn_sort_time)
         btnSortRecent = findViewById(R.id.btn_sort_recent)
+        btnFilterUnused = findViewById(R.id.btn_filter_unused)
+        layoutEmpty = findViewById(R.id.layout_empty)
     }
 
     private fun setupRecyclerView() {
-        adapter = AppUsageAdapter(currentAppList) { appInfo ->
+        adapter = AppUsageAdapter(emptyList()) { appInfo ->
             // 4단계: 앱 상세 정보 페이지 이동 구현
             openAppSettings(appInfo.packageName)
         }
@@ -79,6 +94,19 @@ class MainActivity : AppCompatActivity() {
         btnSortRecent.setOnClickListener {
             sortListByRecent()
         }
+        btnFilterUnused.setOnClickListener {
+            toggleUnusedFilter()
+        }
+    }
+
+    /**
+     * 미사용 앱 필터링 토글 기능
+     */
+    private fun toggleUnusedFilter() {
+        isFilteringUnused = !isFilteringUnused
+        btnFilterUnused.text = if (isFilteringUnused) "전체보기" else "미사용앱"
+        refreshList()
+        rvAppUsage.scrollToPosition(0)
     }
 
     /**
@@ -110,40 +138,55 @@ class MainActivity : AppCompatActivity() {
         layoutPermissionRequest.visibility = View.GONE
         layoutMainContent.visibility = View.VISIBLE
         
-        // 2단계 데이터 로드 시뮬레이션
-        loadMockData()
+        // 2단계: 실제 엔진을 사용하여 데이터 로드
+        loadRealData()
     }
 
-    private fun loadMockData() {
-        // 테스트용 더미 데이터
-        currentAppList.clear()
-        currentAppList.add(AppUsageInfo("com.example.app1", "App One", null, 3600000, 1700000000000L))
-        currentAppList.add(AppUsageInfo("com.example.app2", "App Two", null, 1800000, 1700010000000L))
-        currentAppList.add(AppUsageInfo("com.example.app3", "App Three", null, 0, 1700020000000L))
-        currentAppList.add(AppUsageInfo("com.example.app4", "App Four", null, 7200000, 1690000000000L))
-        
-        updateListAndCheckEmpty()
-    }
-
-    private fun updateListAndCheckEmpty() {
-        adapter.updateData(currentAppList)
-        
-        // 데이터가 없을 경우 사용자 경험을 위한 처리 (필요 시 구현 가능)
-        if (currentAppList.isEmpty()) {
-            // 실제 구현 시에는 Empty View를 보여주거나 Toast 등을 활용할 수 있음
+    private fun loadRealData() {
+        try {
+            // 최근 7일간의 데이터를 가져옴
+            val data = usageEngine.getAppUsageList(days = 7)
+            fullAppList.clear()
+            fullAppList.addAll(data)
+            refreshList()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
+    }
+
+    /**
+     * 전체 목록에 현재 필터와 정렬을 적용해 화면을 갱신합니다.
+     * 매번 새 리스트를 만들어 넘겨야 어댑터의 DiffUtil이 변경 사항을 감지할 수 있습니다.
+     */
+    private fun refreshList() {
+        val filtered = if (isFilteringUnused) {
+            fullAppList.filter { it.totalUsageTimeMillis <= 0 }
+        } else {
+            fullAppList
+        }
+        val displayed = if (isSortedByRecent) {
+            filtered.sortedByDescending { it.lastUsedTimeMillis }
+        } else {
+            filtered.sortedByDescending { it.totalUsageTimeMillis }
+        }
+        adapter.updateData(displayed)
+
+        layoutEmpty.visibility = if (displayed.isEmpty()) View.VISIBLE else View.GONE
+        rvAppUsage.visibility = if (displayed.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun sortListByTime() {
         // 사용 시간 내림차순 (많이 쓴 순)
-        currentAppList.sortByDescending { it.totalUsageTimeMillis }
-        updateListAndCheckEmpty()
+        isSortedByRecent = false
+        refreshList()
+        rvAppUsage.scrollToPosition(0)
     }
 
     private fun sortListByRecent() {
         // 최근 사용 시점 내림차순 (최근에 쓴 순)
-        currentAppList.sortByDescending { it.lastUsedTimeMillis }
-        updateListAndCheckEmpty()
+        isSortedByRecent = true
+        refreshList()
+        rvAppUsage.scrollToPosition(0)
     }
 
     /**

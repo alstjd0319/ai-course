@@ -3,6 +3,7 @@ package com.example.appusagemanager
 import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 
@@ -29,25 +30,26 @@ class AppUsageEngine(
             endTime
         )
 
-        // 2. 패키지명 기반으로 UsageStats 맵 생성 (조회 속도 최적화)
-        val statsMap = stats.associateBy { it.packageName }
+        // 2. 일별로 나뉜 통계를 패키지명 기준으로 묶음 (아래에서 기간 전체를 합산)
+        val statsMap = stats.groupBy { it.packageName }
 
-        // 3. 설치된 모든 앱을 순회하며 통계 데이터 결합
+        // 3. 사용자가 설치한 앱만 순회하며 통계 데이터 결합 (삭제할 수 없는 시스템 앱은 제외)
         val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+            .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
         
         return installedApps.mapNotNull { appInfo ->
             val packageName = appInfo.packageName
-            val usageStat = statsMap[packageName]
+            val usageStats = statsMap[packageName]
 
             // 사용 기록이 아예 없는 앱은 제외하거나 0으로 처리 (여기서는 기록이 있는 앱 위주로 추출)
             // 만약 미사용 앱까지 모두 보여주고 싶다면 filter를 빼고 기본값을 0으로 설정하면 됨
-            if (usageStat != null) {
+            if (usageStats != null) {
                 AppUsageInfo(
                     packageName = packageName,
                     appName = appInfo.loadLabel(packageManager).toString(),
                     icon = appInfo.loadIcon(packageManager),
-                    totalUsageTimeMillis = usageStat.totalTimeInForeground,
-                    lastUsedTimeMillis = usageStat.lastTimeUsed
+                    totalUsageTimeMillis = usageStats.sumOf { it.totalTimeInForeground },
+                    lastUsedTimeMillis = usageStats.maxOf { it.lastTimeUsed }
                 )
             } else {
                 // 사용 기록이 없는 앱도 일단 포함시키고 싶다면 (기획서의 '미사용 앱 필터링'을 위해)
